@@ -18,4 +18,26 @@
                     <?php echo isset($flag_message) ? $flag_message : ""; ?>
                 </div>
             </div>
+            
+            <div style="margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--border-color);">
+                    <?php echo $hint_message; ?>
+                    
+                    <?php if ($hint_unlocked): ?>
+                        <div style="background: rgba(245, 158, 11, 0.1); border-left: 3px solid #f59e0b; padding: 15px;">
+                            <strong style="color: #f59e0b; font-family: 'Fira Code', monospace;">[DECRYPTED HINT]:</strong> 
+                            <span style="color: var(--text-muted);"><?php echo $hint_text; ?></span>
+                        </div>
+                    <?php else: ?>
+                        <div style="background: rgba(10, 10, 15, 0.8); border: 1px dashed var(--border-color); padding: 15px; text-align: center;">
+                            <p style="color: var(--text-muted); margin-bottom: 10px; font-size: 0.9rem;">
+                                Stuck? You can request a hint from command, but it will cost you.
+                            </p>
+                            <form method="POST" style="margin: 0;">
+                                <button type="submit" name="buy_hint" class="btn btn-outline" style="border-color: #f59e0b; color: #f59e0b; font-size: 0.85rem; padding: 8px 15px;">
+                                    🔓 Unlock Hint (-<?php echo $hint_cost; ?> Points)
+                                </button>
+                            </form>
+                        </div>
+                    <?php endif; ?>
+                </div>
         </div>
