@@ -1,133 +1,103 @@
 <?php
-// login.php
-require_once 'includes/sessions.php';
-require_once 'includes/db.php';
-require_once 'includes/functions.php';
+session_start();
 
-// Redirect if already logged in
-if (isLoggedIn()) {
-    header("Location: index.php");
-    exit();
+// Database Connection
+$host = "localhost";
+$db_user = "root";
+$db_pass = ""; 
+$db_name = "cyberquest"; 
+
+$conn = new mysqli($host, $db_user, $db_pass, $db_name);
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
 }
 
-$errors = [];
+$error_message = "";
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = sanitize($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
+// Check if form is submitted
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $username = trim($_POST['username']);
+    $password = $_POST['password'];
 
-    if (empty($email))
-        $errors[] = 'Email is required.';
-    if (empty($password))
-        $errors[] = 'Password is required.';
+    // SECURE QUERY: Using Prepared Statements prevents SQL Injection
+    $stmt = $conn->prepare("SELECT id, username, password FROM users WHERE username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
-    if (empty($errors)) {
-        $stmt = $conn->prepare("SELECT * FROM users WHERE email = ? LIMIT 1");
-        $stmt->bind_param('s', $email);
-        $stmt->execute();
-        $user = $stmt->get_result()->fetch_assoc();
-
-        // NOTE: In this demo, passwords are stored as bcrypt hashes.
-        // The seed data uses a known hash; for a real system use password_hash() on registration.
-        // For demo purposes, we also allow plain-text match for ease of testing.
-        if ($user && (password_verify($password, $user['password_hash']) || $password === $user['password_hash'])) {
+    if ($result->num_rows === 1) {
+        $user = $result->fetch_assoc();
+        
+        // Verify the hashed password 
+        if (password_verify($password, $user['password'])) {
+            // Password is correct, start the session
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
-            $_SESSION['role'] = $user['role'];
-            $_SESSION['email'] = $user['email'];
-
-            setFlash('success', 'Welcome back, ' . $user['first_name'] . '!');
-
-            // Redirect based on role
-            if ($user['role'] === 'admin') {
-                header("Location: admin.php");
-                exit();
-            }
-            if ($user['role'] === 'user') {
-                header("Location: user.php");
-                exit();
-            }
+            
+            // Redirect to the challenges dashboard
             header("Location: index.php");
-            exit();
+            exit;
         } else {
-            $errors[] = 'Invalid email or password.';
+            $error_message = "Invalid password.";
         }
+    } else {
+        $error_message = "User not found.";
     }
+    $stmt->close();
 }
-
-$page_title = 'Log In';
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Log In – Cyber Quest</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="assets/styles/main.css">
+    <title>CyberQuest - System Login</title>
+    <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
+ <div style="max-width: 1100px; margin: 30px auto 0; padding: 0 20px;">
+        <a href="index.php" class="btn btn-outline" style="display: inline-block; font-family: 'Fira Code', monospace; font-size: 0.85rem; padding: 8px 15px; text-transform: uppercase;">
+            &lt;&lt; Abort Engagement (Back to Hub)
+        </a>
+    </div>
+<div class="auth-wrapper">
+    <div class="terminal" style="max-width: 450px; margin: 0;">
+        <div class="terminal-header">
+            <div class="dot red"></div>
+            <div class="dot yellow"></div>
+            <div class="dot green"></div>
+            <span class="terminal-title">cyberquest ~ authenticate</span>
+        </div>
+        
+        <div class="terminal-body" style="padding: 40px 30px;">
+            <h2 style="margin-top: 0; color: var(--accent-blue); text-align: center; font-family: 'Fira Code', monospace; font-size: 2rem;">
+                Player Login<span class="blinking-cursor">_</span>
+            </h2>
+            <p style="text-align: center; color: var(--text-muted); margin-bottom: 30px; font-size: 0.95rem; font-family: 'Inter', sans-serif;">
+                Enter your credentials to access the challenges.
+            </p>
 
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            <div class="auth-logo">
-                <a href="index.php" class="site-logo" style="justify-content:center;">
-                    <img src="assets/images/OMNES_ICON_PNG.png" alt="Omnes Icon" class="logo-icon">
-                    <!-- <div class="logo-icon">🛒</div> -->
-                    Omnes <span>Market</span>Place
-                </a>
-                <h2>Welcome Back</h2>
-                <p>Sign in to your account to continue</p>
-            </div>
-
-            <?php if (!empty($errors)): ?>
-                <div class="alert alert-danger">
-                    <?php foreach ($errors as $e): ?>
-                        <div><?php echo htmlspecialchars($e); ?></div>
-                    <?php endforeach; ?>
+            <?php if (!empty($error_message)): ?>
+                <div style="color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 10px; border-radius: 4px; margin-bottom: 20px; text-align: center; border: 1px solid #7f1d1d; font-size: 0.9rem;">
+                    <?php echo $error_message; ?>
                 </div>
             <?php endif; ?>
 
-            <form method="POST" novalidate>
-                <div class="form-group">
-                    <label class="form-label" for="email">Email Address</label>
-                    <input type="email" id="email" name="email" class="form-control" value="<?php echo htmlspecialchars($_POST['email'] ?? ''); ?>" placeholder="you@example.com" required>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="password">
-                        Password
-                        <button type="button" class="toggle-password" data-target="password" style="float:right;background:none;border:none;color:var(--purple-500);font-size:0.8rem;cursor:pointer;">
-                            👁 Show
-                        </button>
-                    </label>
-                    <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-full btn-lg">Log In</button>
+            <form method="POST" action="login.php">
+                <label class="auth-label">Username</label>
+                <input type="text" name="username" class="auth-input" required autocomplete="off">
+                
+                <label class="auth-label">Password</label>
+                <input type="password" name="password" class="auth-input" required>
+                
+                <button type="submit" class="auth-btn">Access System</button>
             </form>
 
-            <!-- Demo credentials hint
-            <div style="margin-top:24px;padding:14px;background:var(--purple-50);border-radius:var(--radius-sm);font-size:0.8rem;color:var(--gray-600);">
-                <strong>Demo Credentials:</strong><br>
-                Admin: admin@omnesmp.com / Admin@1234<br>
-                Seller: seller@omnesmp.com / Seller@1234<br>
-                Buyer: buyer@omnesmp.com / Buyer@1234
-            </div> -->
-
-            <div class="auth-divider"><span>New to Omnes?</span></div>
-
-            <a href="register.php" class="btn btn-secondary btn-full">Create an Account</a>
-            <div style="text-align:center;margin-top:16px;">
-                <a href="index.php" class="text-small text-muted">← Back to Home</a>
-            </div>
+            <a href="register.php" class="auth-link">No account detected? <span style="color: var(--accent-blue);">Register here.</span></a>
         </div>
     </div>
+</div>
 
-    <script src="assets/scripts/main.js"></script>
 </body>
-
 </html>

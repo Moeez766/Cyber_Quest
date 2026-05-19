@@ -1,83 +1,90 @@
 <?php
-$flag_message = "";
-$correct_crypto_flag = "FLAG{JULIUS_WAS_HERE}";
+session_start();
+if (!isset($_SESSION['user_id'])) { header("Location: login.php"); exit; }
 
-// Handle Flag Submission (Right Side)
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['flag_submit'])) {
+// --- 1. SYSTEM SETUP ---
+$host = "localhost";
+$db_user = "root";
+$db_pass = ""; 
+$db_name = "cyberquest"; 
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+try { $conn = new mysqli($host, $db_user, $db_pass, $db_name); } 
+catch (Exception $e) { die("Database connection failed."); }
+
+$flag_message = ""; 
+$correct_crypto_flag = "FLAG{JULIUS_WAS_HERE}"; 
+$challenge_id = "crypto_caesar"; 
+$points_awarded = 25; 
+
+// --- 2. THE SECURE SCORING LOGIC ---
+if (isset($_POST['flag_submit'])) {
     $submitted_flag = htmlspecialchars(trim($_POST['flag']));
-
-    // Convert to uppercase to be forgiving if they submit lowercase
+    
+    // Convert submission to uppercase to be forgiving!
     if (strtoupper($submitted_flag) === $correct_crypto_flag) {
-        $flag_message = "<div class='success-box'>✅ Correct! Points have been awarded to your profile.</div>";
-        // TODO: Update user score in database
+        $user_id = $_SESSION['user_id'];
+        
+        $check_stmt = $conn->prepare("SELECT id FROM solves WHERE user_id = ? AND challenge_name = ?");
+        $check_stmt->bind_param("is", $user_id, $challenge_id);
+        $check_stmt->execute();
+        $check_stmt->store_result();
+        
+        if ($check_stmt->num_rows > 0) {
+            $flag_message = "<div class='alert-success' style='color: #f59e0b; border-color: #f59e0b; background: rgba(245, 158, 11, 0.1);'>
+                             ⚠️ Flag accepted, but you have already claimed the points for this target.
+                             </div>";
+        } else {
+            $insert_solve = $conn->prepare("INSERT INTO solves (user_id, challenge_name) VALUES (?, ?)");
+            $insert_solve->bind_param("is", $user_id, $challenge_id);
+            $insert_solve->execute();
+            
+            $update_score = $conn->prepare("UPDATE users SET score = score + ? WHERE id = ?");
+            $update_score->bind_param("ii", $points_awarded, $user_id);
+            $update_score->execute();
+            
+            $flag_message = "<div class='alert-success'>✅ Target Compromised! <strong>+{$points_awarded} Points</strong> awarded.</div>";
+            $insert_solve->close();
+            $update_score->close();
+        }
+        $check_stmt->close();
     } else {
-        $flag_message = "<div class='error-box'>❌ Incorrect flag. Keep trying!</div>";
+        $flag_message = "<div class='alert-error'>❌ Incorrect flag signature.</div>";
     }
 }
+
+// Configure the header
+$page_title = "Crypto Target - CyberQuest";
+$is_challenge = true; 
+
+$show_back_btn = true;
+include 'header.php';
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Cryptography Challenge</title>
-    <style>
-        /* Consistent styling */
-        body { font-family: Arial, sans-serif; background: #222; color: #fff; padding: 20px; }
-        .container { max-width: 800px; margin: 0 auto; display: flex; gap: 20px; flex-wrap: wrap; }
-        .box { background: #333; padding: 20px; border: 1px solid #555; border-radius: 8px; flex: 1; min-width: 300px; }
-        .hack-box { border-color: #0f0; }
-        h2 { margin-top: 0; color: #0f0; }
-        input { width: 100%; margin: 10px 0; padding: 10px; box-sizing: border-box; background: #111; color: #0f0; border: 1px solid #555; }
-        button { background: #0f0; color: #000; padding: 10px; width: 100%; border: none; cursor: pointer; font-weight: bold; }
-        button:hover { background: #0c0; }
-        .success-box { color: #fff; background: green; padding: 10px; margin-top: 15px; border-radius: 4px; }
-        .error-box { color: #fff; background: darkred; padding: 10px; margin-top: 15px; border-radius: 4px; }
-        .nav-link { color: #aaa; text-decoration: none; display: block; margin-bottom: 20px; }
-        .nav-link:hover { color: #fff; }
+    <div class="container" style="display: flex; gap: 30px; max-width: 1100px; margin: 20px auto 50px; align-items: flex-start; padding: 0 20px;">
         
-        /* Specific to Crypto */
-        .ciphertext { background: #111; padding: 15px; font-family: monospace; font-size: 1.2em; color: yellow; border-left: 4px solid #0f0; word-wrap: break-word; }
-        .hint { color: #888; font-style: italic; margin-top: 20px; font-size: 0.9em; }
-    </style>
-</head>
-<body>
+        <div class="terminal" style="flex: 1; margin: 0;">
+            <div class="terminal-header">
+                <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+                <span class="terminal-title">target ~ roman_intercept</span>
+            </div>
+            <div class="terminal-body" style="padding: 30px;">
+                <h2 style="color: var(--accent-blue); margin-top: 0; font-family: 'Fira Code', monospace;">Secure Comm Intercept</h2>
+                <p style="color: var(--text-muted); margin-bottom: 25px;">We intercepted a scrambled transmission. Can you decrypt the ciphertext?</p>
+                
+                <div style="background: rgba(0, 191, 255, 0.05); padding: 20px; border-left: 3px solid var(--accent-blue); font-family: 'Fira Code', monospace; color: #fff; font-size: 1.2rem; letter-spacing: 2px; word-wrap: break-word; text-align: center; margin-bottom: 25px;">
+                    IODJ{MXOLXV_ZDV_KHUH}
+                </div>
 
-<a href="index.php" class="nav-link">&larr; Back to Challenges</a>
-
-<div class="container">
-    
-    <!-- LEFT SIDE: The Puzzle -->
-    <div class="box hack-box">
-        <h2>Secure Comm Intercept</h2>
-        <p>We intercepted a message from a rogue Roman general. It seems to be encoded. Can you decrypt the ciphertext and find the flag?</p>
-        
-        <div class="ciphertext">
-            IODJ{MXOLXV_ZDV_KHUH}
+                <p style="color: var(--text-muted); font-size: 0.9em; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                    <span style="color: #f59e0b; font-family: 'Fira Code', monospace;">[INTEL HINT]:</span> The rogue commander always preferred to shift his troops forward by exactly 3 positions.
+                </p>
+            </div>
         </div>
-        
-        <div class="hint">
-            Intelligence suggests the general always preferred to shift his troops forward by exactly 3 positions.
-        </div>
-    </div>
 
-    <!-- RIGHT SIDE: The Flag Submission -->
-    <div class="box">
-        <h2 style="color: #fff;">Submit Flag</h2>
-        <p>Did you decrypt the message? Submit the flag here.</p>
-        
-        <!-- Submission Form -->
-        <form method="POST" action="challenge_crypto.php">
-            <label>Found Flag:</label>
-            <input type="text" name="flag" placeholder="FLAG{...}" required>
-            <button type="submit" name="flag_submit" style="background: #0056b3; color: white;">Submit Flag</button>
-        </form>
-        
-        <!-- Display Submission Results -->
-        <?php echo $flag_message; ?>
-    </div>
+        <?php include 'submit_flag.php'; ?>
 
-</div>
+    </div>
 
 </body>
 </html>

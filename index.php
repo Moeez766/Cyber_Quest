@@ -1,63 +1,89 @@
-<!-- <?php
-// Initialize variables for feedback messages
-$feedback_message = "";
-$feedback_class = "";
+<?php
+session_start();
 
-// A simple array of correct flags for testing purposes.
-// In your final version, you should fetch these from your database!
-$correct_flags = [
-    "sql" => "FLAG{DROP_TABLES}",
-    "xss" => "FLAG{SCRIPT_KIDDIE}",
-    "crypto" => "FLAG{JULIUS_WAS_HERE}",
-    "osint" => "FLAG{VIEW_SOURCE_MASTER}",
-    "stego" => "FLAG{HIDDEN_IN_PLAIN_SIGHT}"
-];
+$show_back_btn = false;
 
-// Check if the form was submitted
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Sanitize the input to prevent XSS on the submission page itself
-    $submitted_flag = htmlspecialchars(trim($_POST['flag']));
-    $challenge_category = $_POST['challenge'];
+// --- 1. DATABASE CONNECTION ---
+$host = "localhost";
+$db_user = "root";
+$db_pass = ""; 
+$db_name = "cyberquest"; 
 
-    // Check if the submitted flag matches the correct one for that category
-    if (isset($correct_flags[$challenge_category]) && $submitted_flag === $correct_flags[$challenge_category]) {
-        $feedback_message = "✅ Correct! Points have been awarded.";
-        $feedback_class = "success";
-        
-        // TODO: Here is where you would write the SQL query to update the user's score on the leaderboard.
-    } else {
-        $feedback_message = "❌ Incorrect flag. Try again!";
-        $feedback_class = "error";
-    }
+try {
+    $conn = new mysqli($host, $db_user, $db_pass, $db_name);
+} catch (Exception $e) {
+    die("Database connection failed.");
 }
-?> -->
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CyberQuest - Dashboard</title>
-    <style>
-        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 40px; text-align: center; }
-        .challenge-menu { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        .challenge-link { display: block; padding: 15px; margin: 10px 0; background: #0056b3; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; }
-        .challenge-link:hover { background: #004494; }
-    </style>
-</head>
-<body>
+// --- 2. FETCH LIVE STATS ---
+// Total Hackers
+$res_users = $conn->query("SELECT COUNT(*) as total FROM users");
+$stat_hackers = $res_users->fetch_assoc()['total'];
 
-    <div class="challenge-menu">
-        <h2>CyberQuest Challenges</h2>
-        <p>Select a challenge below. Find the vulnerability, extract the flag, and submit it on the challenge page to earn points!</p>
+// Total Challenges (Hardcoded for now as 5, or query your challenges table if you have one)
+$stat_challenges = 5; 
+
+// Total Flags Captured (Count every row in the solves table)
+$res_solves = $conn->query("SELECT COUNT(*) as total FROM solves");
+$stat_flags = $res_solves->fetch_assoc()['total'];
+
+$stat_categories = 5;
+
+// Set title for the header.php
+$page_title = "Mission Hub - CyberQuest";
+include 'header.php';
+?>
+
+
+    <main class="hero">
+        <h1 class="hero-title">
+            <span class="blue">&gt;</span> Cyber<span class="blue">Q</span>uest<span class="blinking-cursor">_</span>
+        </h1>
         
-        <!-- Links to your individual challenge pages -->
-        <a href="challenge_sqli.php" class="challenge-link">1. SQL Injection (Login Bypass)</a>
-        <a href="challenge_xss.php" class="challenge-link">2. Cross-Site Scripting (XSS)</a>
-        <a href="challenge_crypto.php" class="challenge-link">3. Cryptography</a>
-        <a href="challenge_osint.php" class="challenge-link">4. OSINT Gathering</a>
-        <a href="challenge_stego.php" class="challenge-link">5. Steganography</a>
-    </div>
+        <p class="hero-subtitle">
+            <span>Build</span> challenges. <span>Break</span> systems. <span>Learn</span> security.
+        </p>
+
+        <div class="hero-buttons">
+            <button class="btn btn-primary" onclick="window.location.href='challenges.php'">View Challenges</button>
+            <button class="btn btn-outline" onclick="window.location.href='leaderboard.php'">Leaderboard</button>
+        </div>
+
+        <div class="terminal">
+            <div class="terminal-header">
+                <div class="dot red"></div>
+                <div class="dot yellow"></div>
+                <div class="dot green"></div>
+                <span class="terminal-title">cyberquest ~ terminal</span>
+            </div>
+            <div class="terminal-body">
+                <span class="prompt">$</span> <span class="cmd">./cyberquest --start</span><br>
+                Loading challenge environment...<br>
+                <span class="success">✓ 5 categories loaded: SQLi, XSS, Crypto, OSINT, Stego</span><br>
+                Ready. Good luck, hacker.<br>
+                <span class="prompt">$</span> <span class="blinking-cursor" style="background-color: var(--accent-blue); color: var(--accent-blue);">█</span>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-number"><?php echo $stat_challenges; ?></span>
+                <span class="stat-label">Challenges</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number"><?php echo $stat_hackers; ?></span>
+                <span class="stat-label">Hackers</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number"><?php echo $stat_flags; ?></span>
+                <span class="stat-label">Flags Captured</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-number"><?php echo $stat_categories; ?></span>
+                <span class="stat-label">Categories</span>
+            </div>
+        </div>
+    </main>
 
 </body>
 </html>

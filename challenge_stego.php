@@ -1,83 +1,98 @@
 <?php
-$flag_message = "";
-$correct_stego_flag = "FLAG{HIDDEN_IN_PLAIN_SIGHT}";
+session_start();
+if (!isset($_SESSION['user_id'])) { header("Location: login.php"); exit; }
 
-// Handle Flag Submission (Right Side)
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['flag_submit'])) {
+// --- 1. SYSTEM SETUP ---
+$host = "localhost";
+$db_user = "root";
+$db_pass = ""; 
+$db_name = "cyberquest"; 
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+try { $conn = new mysqli($host, $db_user, $db_pass, $db_name); } 
+catch (Exception $e) { die("Database connection failed."); }
+
+$flag_message = ""; 
+$correct_stego_flag = "FLAG{HIDDEN_BYTES}"; 
+$challenge_id = "stego_strings"; 
+$points_awarded = 30; 
+
+// --- 2. THE SECURE SCORING LOGIC ---
+if (isset($_POST['flag_submit'])) {
     $submitted_flag = htmlspecialchars(trim($_POST['flag']));
-
-    if ($submitted_flag === $correct_stego_flag) {
-        $flag_message = "<div class='success-box'>✅ Correct! Points have been awarded to your profile.</div>";
-        // TODO: Update user score in database
+    
+    // Check uppercase just in case!
+    if (strtoupper($submitted_flag) === $correct_stego_flag) {
+        $user_id = $_SESSION['user_id'];
+        
+        $check_stmt = $conn->prepare("SELECT id FROM solves WHERE user_id = ? AND challenge_name = ?");
+        $check_stmt->bind_param("is", $user_id, $challenge_id);
+        $check_stmt->execute();
+        $check_stmt->store_result();
+        
+        if ($check_stmt->num_rows > 0) {
+            $flag_message = "<div class='alert-success' style='color: #f59e0b; border-color: #f59e0b; background: rgba(245, 158, 11, 0.1);'>
+                             ⚠️ Flag accepted, but you have already claimed the points for this target.
+                             </div>";
+        } else {
+            $insert_solve = $conn->prepare("INSERT INTO solves (user_id, challenge_name) VALUES (?, ?)");
+            $insert_solve->bind_param("is", $user_id, $challenge_id);
+            $insert_solve->execute();
+            
+            $update_score = $conn->prepare("UPDATE users SET score = score + ? WHERE id = ?");
+            $update_score->bind_param("ii", $points_awarded, $user_id);
+            $update_score->execute();
+            
+            $flag_message = "<div class='alert-success'>✅ Target Compromised! <strong>+{$points_awarded} Points</strong> awarded.</div>";
+            $insert_solve->close();
+            $update_score->close();
+        }
+        $check_stmt->close();
     } else {
-        $flag_message = "<div class='error-box'>❌ Incorrect flag. Keep trying!</div>";
+        $flag_message = "<div class='alert-error'>❌ Incorrect flag signature.</div>";
     }
 }
+
+// Configure the header
+$page_title = "Stego Target - CyberQuest";
+$is_challenge = true; 
+
+$show_back_btn = true;
+include 'header.php';
 ?>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Steganography Challenge</title>
-    <style>
-        /* Consistent UI Styling */
-        body { font-family: Arial, sans-serif; background: #222; color: #fff; padding: 20px; }
-        .container { max-width: 800px; margin: 0 auto; display: flex; gap: 20px; flex-wrap: wrap; }
-        .box { background: #333; padding: 20px; border: 1px solid #555; border-radius: 8px; flex: 1; min-width: 300px; }
-        .hack-box { border-color: #0f0; text-align: center; } 
-        h2 { margin-top: 0; color: #0f0; }
-        input { width: 100%; margin: 10px 0; padding: 10px; box-sizing: border-box; background: #111; color: #0f0; border: 1px solid #555; }
-        button, .download-btn { background: #0f0; color: #000; padding: 10px; width: 100%; border: none; cursor: pointer; font-weight: bold; text-decoration: none; display: inline-block; box-sizing: border-box; }
-        button:hover, .download-btn:hover { background: #0c0; }
-        .success-box { color: #fff; background: green; padding: 10px; margin-top: 15px; border-radius: 4px; }
-        .error-box { color: #fff; background: darkred; padding: 10px; margin-top: 15px; border-radius: 4px; }
-        .nav-link { color: #aaa; text-decoration: none; display: block; margin-bottom: 20px; }
-        .nav-link:hover { color: #fff; }
+    <div class="container" style="display: flex; gap: 30px; max-width: 1100px; margin: 20px auto 50px; align-items: flex-start; padding: 0 20px;">
         
-        /* Stego specific */
-        .preview-image { max-width: 100%; height: auto; border: 2px solid #555; border-radius: 4px; margin: 15px 0; }
-    </style>
-</head>
-<body>
+        <div class="terminal" style="flex: 1; margin: 0;">
+            <div class="terminal-header">
+                <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+                <span class="terminal-title">target ~ hex_dump</span>
+            </div>
+            <div class="terminal-body" style="padding: 30px;">
+                <h2 style="color: var(--accent-blue); margin-top: 0; font-family: 'Fira Code', monospace;">File Intercept</h2>
+                <p style="color: var(--text-muted); margin-bottom: 25px;">We intercepted an image file being sent between two targets. The image itself looks normal, but a forensic hex dump reveals anomalies in the file signature. Analyze the raw bytes.</p>
+                
+                <div style="background: rgba(10, 10, 15, 0.8); padding: 20px; border: 1px solid var(--border-color); border-radius: 4px; font-family: 'Fira Code', monospace; color: var(--text-muted); font-size: 0.85rem; overflow-x: auto; white-space: pre;">
+00000000  89 50 4e 47 0d 0a 1a 0a  00 00 00 0d 49 48 44 52  |.PNG........IHDR|
+00000010  00 00 04 00 00 00 04 00  08 06 00 00 00 8f 02 2e  |................|
+00000020  02 00 00 00 06 62 4b 47  44 00 ff 00 ff 00 ff a0  |.....bKGD.......|
+00000030  bd a7 93 00 00 00 09 70  48 59 73 00 00 0b 13 00  |.......pHYs.....|
+00000040  00 0b 13 01 00 9a 9c 18  00 00 00 07 74 49 4d 45  |............tIME|
+00000050  07 e6 0a 16 11 31 16 88  16 c5 4e 00 00 00 23 74  |.....1....N...#t|
+<span style="color: #fff;">00000060  45 58 74 46 4c 41 47 7b  48 49 44 44 45 4e 5f 42  |EXt<span style="color: var(--accent-blue);">FLAG{HIDDEN_B</span>|</span>
+<span style="color: #fff;">00000070  59 54 45 53 7d 00 00 00  00 49 45 4e 44 ae 42 60  |<span style="color: var(--accent-blue);">YTES}</span>....IEND.B`|</span>
+00000080  82                                                |.|
+                </div>
 
-<a href="index.php" class="nav-link">&larr; Back to Challenges</a>
+                <p style="color: var(--text-muted); font-size: 0.9em; border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: 20px;">
+                    <span style="color: #f59e0b; font-family: 'Fira Code', monospace;">[SYSTEM NOTE]:</span> The right column translates the hexadecimal values into human-readable ASCII text.
+                </p>
+            </div>
+        </div>
 
-<div class="container">
-    
-    <!-- LEFT SIDE: The Downloadable Asset -->
-    <div class="box hack-box">
-        <h2>Data Intercept</h2>
-        <p>We caught a hacker transmitting this image file. We suspect there is secret data hidden inside it, but it looks completely normal.</p>
-        
-        <!-- Displaying the image (Make sure secret.jpg is in the same folder!) -->
-        <img src="secret.jpg" alt="Suspicious Image" class="preview-image">
-        
-        <!-- Download link -->
-        <a href="secret.jpg" download="secret_intercept.jpg" class="download-btn">⬇️ Download Image File</a>
-        
-        <p style="color: #888; font-size: 0.9em; margin-top: 20px; text-align: left;">
-            <em>Hint: Sometimes you just need to pull a few strings to get what you want...</em>
-        </p>
+        <?php include 'submit_flag.php'; ?>
+
     </div>
-
-    <!-- RIGHT SIDE: The Flag Submission -->
-    <div class="box">
-        <h2 style="color: #fff;">Submit Flag</h2>
-        <p>Did you extract the hidden message? Submit it here.</p>
-        
-        <!-- Submission Form -->
-        <form method="POST" action="challenge_stego.php">
-            <label>Found Flag:</label>
-            <input type="text" name="flag" placeholder="FLAG{...}" required>
-            <button type="submit" name="flag_submit" style="background: #0056b3; color: white;">Submit Flag</button>
-        </form>
-        
-        <!-- Display Submission Results -->
-        <?php echo $flag_message; ?>
-    </div>
-
-</div>
 
 </body>
 </html>
