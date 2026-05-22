@@ -29,6 +29,9 @@ $stat_flags = $res_solves->fetch_assoc()['total'];
 
 $stat_categories = 5;
 
+// Fetch top 3 hackers for the mini-chart
+$top_hackers = $conn->query("SELECT username, score FROM users WHERE score > 0 ORDER BY score DESC, id ASC LIMIT 3");
+
 // Set title for the header.php
 $page_title = "Mission Hub - CyberQuest";
 include 'header.php';
@@ -83,6 +86,48 @@ include 'header.php';
                 <span class="stat-label">Categories</span>
             </div>
         </div>
+        <div class="terminal mini-leaderboard-card">
+    <div class="terminal-header">
+        <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+        <span class="terminal-title">grid ~ top_operatives</span>
+    </div>
+    <div class="terminal-body" style="padding: 20px;">
+        <table class="mini-table">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Alias</th>
+                    <th class="align-right">Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php 
+                if (isset($top_hackers) && $top_hackers->num_rows > 0):
+                    $rank = 1;
+                    $color_classes = ["text-gold", "text-silver", "text-bronze"]; 
+                    
+                    while ($row = $top_hackers->fetch_assoc()): 
+                        // Assign the class based on rank, default to white
+                        $rank_class = isset($color_classes[$rank - 1]) ? $color_classes[$rank - 1] : "text-white";
+                ?>
+                    <tr>
+                        <td class="rank-col <?php echo $rank_class; ?>">#<?php echo $rank; ?></td>
+                        <td><?php echo htmlspecialchars($row['username']); ?></td>
+                        <td class="score-col align-right"><?php echo $row['score']; ?> pts</td>
+                    </tr>
+                <?php 
+                        $rank++;
+                    endwhile;
+                else: 
+                ?>
+                    <tr>
+                        <td colspan="3" class="empty-state">No operational records yet.</td>
+                    </tr>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
     </main>
 
 </body>

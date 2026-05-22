@@ -15,17 +15,35 @@
         </div>
         <div class="nav-links">
     <?php 
-        // Get the current filename (e.g., 'index.php')
+        // Get the current filename
         $current_page = basename($_SERVER['PHP_SELF']); 
+        
+        // --- ROLE CHECK FOR THE NAVBAR ---
+        $is_admin = false;
+        if(isset($_SESSION['user_id'])) {
+            require_once 'db.php';
+            $role_check = $conn->prepare("SELECT role FROM users WHERE id = ?");
+            $role_check->bind_param("i", $_SESSION['user_id']);
+            $role_check->execute();
+            $user_role = $role_check->get_result()->fetch_assoc()['role'];
+            if ($user_role === 'admin') {
+                $is_admin = true;
+            }
+        }
     ?>
 
     <a href="index.php" class="<?php echo ($current_page == 'index.php') ? 'active' : ''; ?>">Home</a>
-     <a href="challenges.php" class="<?php echo ($current_page == 'challenges.php' || strpos($current_page, 'challenge_') !== false) ? 'active' : ''; ?>">Challenges</a>
+    <a href="challenges.php" class="<?php echo ($current_page == 'challenges.php' || strpos($current_page, 'challenge_') !== false) ? 'active' : ''; ?>">Challenges</a>
     <a href="leaderboard.php" class="<?php echo ($current_page == 'leaderboard.php') ? 'active' : ''; ?>">Leaderboard</a>
-  
-    <?php if(isset($_SESSION['user_id'])): ?> 
+
+    <?php if(isset($_SESSION['user_id'])): ?>
         <a href="stats.php" class="<?php echo ($current_page == 'stats.php') ? 'active' : ''; ?>">Stats</a>
         <a href="profile.php" class="<?php echo ($current_page == 'profile.php') ? 'active' : ''; ?>">Profile</a>
+        
+        <?php if($is_admin): ?>
+            <a href="admin.php" class="admin <?php echo ($current_page == 'admin.php') ? 'active' : ''; ?>">Admin</a>
+        <?php endif; ?>
+
         <a href="logout.php" class="logout">Logout</a>
     <?php else: ?>
         <a href="login.php" class="logout">Login</a>
