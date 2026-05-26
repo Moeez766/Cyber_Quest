@@ -37,6 +37,7 @@
     <a href="leaderboard.php" class="<?php echo ($current_page == 'leaderboard.php') ? 'active' : ''; ?>">Leaderboard</a>
 
     <?php if(isset($_SESSION['user_id'])): ?>
+        <a href="community.php" class="<?php echo ($current_page == 'community.php') ? 'active' : ''; ?>">Comms</a>
         <a href="stats.php" class="<?php echo ($current_page == 'stats.php') ? 'active' : ''; ?>">Stats</a>
         <a href="profile.php" class="<?php echo ($current_page == 'profile.php') ? 'active' : ''; ?>">Profile</a>
         
