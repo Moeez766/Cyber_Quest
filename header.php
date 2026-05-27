@@ -11,7 +11,7 @@
  <nav class="navbar">
         <div class="nav-logo">
             <img src="pic/logo-icon.png" alt="Icon" style="width: 20px; vertical-align: middle; margin-right: 5px;">
-            Cyber<span class="blue">Quest</span>
+           <a href="index.php">Cyber<span class="blue">Quest</span></a>
         </div>
         <div class="nav-links">
     <?php 
